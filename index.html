@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text to PDF</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #f0f4f8;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      padding: 24px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.10);
+      padding: 40px 36px 36px;
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: #1a202c;
+      text-align: center;
+      letter-spacing: -0.5px;
+    }
+
+    h1 span {
+      color: #4f46e5;
+    }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    label {
+      font-size: 0.85rem;
+      color: #4a5568;
+      font-weight: 500;
+    }
+
+    input[type="text"] {
+      border: 1.5px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 0.9rem;
+      width: 200px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input[type="text"]:focus { border-color: #4f46e5; }
+
+    textarea {
+      width: 100%;
+      min-height: 340px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 16px;
+      font-size: 1rem;
+      line-height: 1.6;
+      resize: vertical;
+      outline: none;
+      color: #2d3748;
+      transition: border-color 0.2s;
+      font-family: inherit;
+    }
+
+    textarea:focus { border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79,70,229,0.12); }
+    textarea::placeholder { color: #a0aec0; }
+
+    .btn {
+      width: 100%;
+      padding: 14px;
+      background: #4f46e5;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      letter-spacing: 0.3px;
+    }
+
+    .btn:hover { background: #4338ca; }
+    .btn:active { transform: scale(0.98); }
+
+    .btn:disabled {
+      background: #a5b4fc;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #1a202c;
+      color: #fff;
+      padding: 10px 22px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      opacity: 0;
+      transition: opacity 0.3s, transform 0.3s;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h1>Text to <span>PDF</span></h1>
+
+    <div class="controls">
+      <label for="filename">Filename:</label>
+      <input type="text" id="filename" value="document" placeholder="document" />
+    </div>
+
+    <textarea
+      id="textInput"
+      placeholder="Type or paste your text here…"
+      spellcheck="true"
+    ></textarea>
+
+    <button class="btn" id="convertBtn" onclick="generatePDF()">
+      Convert to PDF
+    </button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    function showToast(msg, duration = 2800) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), duration);
+    }
+
+    function generatePDF() {
+      const text = document.getElementById('textInput').value.trim();
+      if (!text) {
+        showToast('Please enter some text first.');
+        return;
+      }
+
+      const btn = document.getElementById('convertBtn');
+      btn.disabled = true;
+      btn.textContent = 'Generating…';
+
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+
+        const margin = 50;
+        const pageWidth  = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const maxWidth   = pageWidth - margin * 2;
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(12);
+
+        // Split text respecting newlines + word-wrap
+        const paragraphs = text.split('\n');
+        const lines = [];
+        paragraphs.forEach(para => {
+          if (para.trim() === '') {
+            lines.push('');
+          } else {
+            const wrapped = doc.splitTextToSize(para, maxWidth);
+            wrapped.forEach(l => lines.push(l));
+          }
+        });
+
+        const lineHeight = 18;
+        let y = margin + 20;
+
+        lines.forEach(line => {
+          if (y + lineHeight > pageHeight - margin) {
+            doc.addPage();
+            y = margin + 20;
+          }
+          if (line !== '') doc.text(line, margin, y);
+          y += lineHeight;
+        });
+
+        const rawName = document.getElementById('filename').value.trim() || 'document';
+        const filename = rawName.endsWith('.pdf') ? rawName : rawName + '.pdf';
+        doc.save(filename);
+        showToast('PDF downloaded successfully!');
+      } catch (err) {
+        showToast('Error generating PDF. Please try again.');
+        console.error(err);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Convert to PDF';
+      }
+    }
+
+    // Allow Ctrl+Enter to trigger conversion
+    document.getElementById('textInput').addEventListener('keydown', e => {
+      if (e.ctrlKey && e.key === 'Enter') generatePDF();
+    });
+  </script>
+</body>
+</html>
