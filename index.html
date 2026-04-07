@@ -212,6 +212,7 @@
         const rawName = document.getElementById('filename').value.trim() || 'document';
         const filename = rawName.endsWith('.pdf') ? rawName : rawName + '.pdf';
         doc.save(filename);
+        document.getElementById('textInput').value = '';
         showToast('PDF downloaded successfully!');
       } catch (err) {
         showToast('Error generating PDF. Please try again.');
